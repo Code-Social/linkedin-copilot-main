@@ -24,6 +24,7 @@ const NAV: NavItem[] = [
   { href: "/calendar", label: "Calendar", icon: "▦" },
   { href: "/voice", label: "My Voice", icon: "◉" },
   { href: "/samples", label: "Writing Samples", icon: "❝" },
+  { href: "/features", label: "Features", icon: "✦" },
   { href: "/about", label: "About", icon: "ⓘ" },
 ];
 
