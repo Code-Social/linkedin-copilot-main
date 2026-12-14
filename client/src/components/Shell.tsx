@@ -148,7 +148,7 @@ export function Shell({
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line px-3 py-5 md:flex">
         <Link
           href="/"
-          onClick={handleNavigationClick}
+          onClick={handleGuardedNavigationClick}
           className="mb-6 flex items-center gap-2 px-2.5"
         >
           <img src="/icon.svg" alt="" className="h-6 w-6" />
