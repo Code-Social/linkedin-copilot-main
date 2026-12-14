@@ -2,15 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type MouseEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { draftsApi, fmtDate, refreshWorkspaceCounts } from "@/lib/api";
-import { confirmUnsavedChanges, registerUnsavedChangesGuard } from "@/lib/unsavedChanges";
+import { handleGuardedNavigationClick, registerUnsavedChangesGuard } from "@/lib/unsavedChanges";
+import { countWords } from "@/lib/format";
 import { CATEGORIES, DRAFT_STATUSES, type Draft, type SimilarPost } from "@/lib/types";
 import { Button, CopyButton, ErrorNote, Field } from "./ui";
 import { PostMetricsBar } from "./PostMetricsBar";
-
-const countWords = (text: string) =>
-  text.split(/\s+/).filter(Boolean).length;
 
 export function DraftEditor({
   draft,
@@ -59,42 +57,6 @@ export function DraftEditor({
       window.removeEventListener("beforeunload", handleBeforeUnload);
     };
   }, [dirty]);
-
-  // Protect links inside the editor.
-  const handleNavigationClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-
-    const link = event.currentTarget;
-
-    if (link.target && link.target !== "_self") return;
-    if (link.hasAttribute("download")) return;
-
-    const destination = new URL(link.href, window.location.href);
-    const current = new URL(window.location.href);
-
-    if (destination.origin !== current.origin) return;
-
-    if (
-      destination.pathname === current.pathname &&
-      destination.search === current.search &&
-      destination.hash === current.hash
-    ) {
-      return;
-    }
-
-    if (!confirmUnsavedChanges()) {
-      event.preventDefault();
-    }
-  };
 
   async function save(extra: Partial<Draft> = {}) {
     setBusy(true);
@@ -175,7 +137,7 @@ export function DraftEditor({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/drafts"
-          onClick={handleNavigationClick}
+          onClick={handleGuardedNavigationClick}
           className="text-sm text-ink-faint hover:text-ink"
         >
           ← Drafts
