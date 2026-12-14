@@ -41,8 +41,8 @@ export async function createDraft(input: Partial<Draft> & { body: string }): Pro
     postedAt: input.postedAt ?? (status === "posted" ? now() : null),
   });
 
-  if (draft.ideaId) {
-    await ideasRepo.updateIdea(draft.ideaId, { status: "drafting" });
+  if (draft.ideaId && draft.status !== "archived") {
+    await ideasRepo.updateIdea(draft.ideaId, { status: draft.status });
   }
   return draft;
 }
