@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -8,6 +7,7 @@ import { api, fmtDate, refreshWorkspaceCounts } from "@/lib/client";
 import { confirmUnsavedChanges, registerUnsavedChangesGuard } from "@/lib/unsavedChanges";
 import { CATEGORIES, DRAFT_STATUSES, type Draft, type SimilarPost } from "@/lib/types";
 import { Button, CopyButton, ErrorNote, Field } from "./ui";
+import { PostMetricsBar } from "./PostMetricsBar";
 
 const countWords = (text: string) =>
   text.split(/\s+/).filter(Boolean).length;
@@ -168,7 +168,6 @@ export function DraftEditor({
     }
   }
 
-  const chars = body.length;
   const words = countWords(body);
 
   return (
@@ -212,13 +211,11 @@ export function DraftEditor({
               }}
             />
 
-            <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-ink-faint">
-              <span className={chars > 3000 ? "text-red-600" : ""}>
-                {chars.toLocaleString()} / 3,000 · first{" "}
-                {Math.min(chars, 210)} chars show before &ldquo;see more&rdquo;
-              </span>
-              <CopyButton text={body} />
-            </div>
+            <PostMetricsBar
+              text={body}
+              action={<CopyButton text={body} />}
+              className="border-t border-line px-3 py-2"
+            />
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
