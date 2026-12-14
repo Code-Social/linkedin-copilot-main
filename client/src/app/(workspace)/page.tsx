@@ -3,9 +3,10 @@ import { Greeting } from "@/components/Greeting";
 import { LinkButton, Empty, Section } from "@/components/ui";
 import { backendApi } from "@/lib/server-api";
 import { IDEA_STATUSES } from "@/lib/types";
+import { fmtDate } from "@/lib/format";
 
 const statusEmoji = (s: string) => IDEA_STATUSES.find((x) => x.value === s)?.emoji ?? "";
-const fmt = (iso: string) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+
 
 export default async function Dashboard() {
   const { readyCount, openCount, scheduledAndReady, working, openIdeas, stats } = await backendApi.getDashboard();
@@ -41,7 +42,7 @@ export default async function Dashboard() {
                     <span className="truncate text-[15px]">
                       {statusEmoji(u.status)} {u.title}
                     </span>
-                    <span className="shrink-0 text-xs text-ink-faint">{u.date ? fmt(u.date) : "Ready"}</span>
+                    <span className="shrink-0 text-xs text-ink-faint">{u.date ? fmtDate(u.date, { weekday: "short", month: "short", day: "numeric" }) : "Ready"}</span>
                   </Link>
                 </li>
               ))}
@@ -60,7 +61,7 @@ export default async function Dashboard() {
                     <span className="truncate text-[15px]">
                       {statusEmoji(d.status)} {d.title}
                     </span>
-                    <span className="shrink-0 text-xs text-ink-faint">{fmt(d.updatedAt)}</span>
+                    <span className="shrink-0 text-xs text-ink-faint">{fmtDate(d.updatedAt, { weekday: "short", month: "short", day: "numeric" })}</span>
                   </Link>
                 </li>
               ))}
