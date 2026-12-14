@@ -30,7 +30,7 @@
   },
   "overrides": {
     "next": {
-      "postcss": "$postcss"
+      "postcss": "^8.5.31"
     }
   }
 }
