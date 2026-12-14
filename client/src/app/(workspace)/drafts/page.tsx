@@ -2,8 +2,9 @@ import Link from "next/link";
 import { Empty, LinkButton, PageHeader } from "@/components/ui";
 import { backendApi } from "@/lib/server-api";
 import { DRAFT_STATUSES } from "@/lib/types";
+import { fmtDate } from "@/lib/format";
 
-const fmt = (iso: string) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
 
 export default async function DraftsPage() {
   const drafts = await backendApi.listDrafts();
@@ -39,7 +40,7 @@ export default async function DraftsPage() {
                         <p className="truncate text-sm text-ink-soft">{d.body.split("\n").find((l) => l.trim())}</p>
                       </div>
                       <span className="shrink-0 text-xs text-ink-faint">
-                        {d.status === "posted" && d.postedAt ? `Posted ${fmt(d.postedAt)}` : d.scheduledFor ? `📅 ${fmt(d.scheduledFor)}` : fmt(d.updatedAt)}
+                        {d.status === "posted" && d.postedAt ? `Posted ${fmtDate(d.postedAt)}` : d.scheduledFor ? `📅 ${fmtDate(d.scheduledFor)}` : fmtDate(d.updatedAt)}
                       </span>
                     </Link>
                   </li>
