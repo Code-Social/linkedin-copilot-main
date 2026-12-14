@@ -3,9 +3,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { workspaceApi } from "@/lib/api";
-import { confirmUnsavedChanges } from "@/lib/unsavedChanges";
+import { handleGuardedNavigationClick } from "@/lib/unsavedChanges";
 import type { WorkspaceCounts } from "@/lib/types";
 import { QuickIdea } from "./QuickIdea";
 
@@ -91,42 +91,6 @@ export function Shell({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Protect navigation from links in the workspace sidebar.
-  const handleNavigationClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-
-    const link = event.currentTarget;
-
-    if (link.target && link.target !== "_self") return;
-    if (link.hasAttribute("download")) return;
-
-    const destination = new URL(link.href, window.location.href);
-    const current = new URL(window.location.href);
-
-    if (destination.origin !== current.origin) return;
-
-    if (
-      destination.pathname === current.pathname &&
-      destination.search === current.search &&
-      destination.hash === current.hash
-    ) {
-      return;
-    }
-
-    if (!confirmUnsavedChanges()) {
-      event.preventDefault();
-    }
-  };
-
   const active = (href: string) =>
     href === "/" ? path === "/" : path.startsWith(href);
 
@@ -140,7 +104,7 @@ export function Shell({
           <Link
             key={item.href}
             href={item.href}
-            onClick={handleNavigationClick}
+            onClick={handleGuardedNavigationClick}
             className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[14px] transition ${
               isActive
                 ? "bg-paper-sunk font-medium text-ink"
