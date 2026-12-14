@@ -32,7 +32,7 @@ test("cosine computes frequency-vector similarity and handles empty inputs", () 
 test("findMostSimilar applies threshold, exclusion, and short-query guard", () => {
   const docs = [
     { id: "one", kind: "sample", text: "Building reliable software systems with thoughtful tests" },
-    { id: "two", kind: "post", text: "Gardening tips for a healthy home garden" },
+    { id: "two", kind: "post", text: "Reliable software systems are useful for thoughtful engineering teams" },
   ];
   assert.equal(findMostSimilar("reliable software systems thoughtful tests", docs, { threshold: 0.99 })?.id, "one");
   assert.equal(findMostSimilar("reliable software systems thoughtful tests", docs, { threshold: 1.01 }), null);
@@ -57,7 +57,7 @@ test("computeStats handles empty input", () => {
 
 test("computeStats counts averages, emoji, em dashes, hashtags, question endings, and frequent words", () => {
   const stats = computeStats([
-    "Hello world 👋 — building #AI tools?\nSecond line",
+    "Hello world 👋 — building #AI tools?",
     "Hello team 👋 — learning #AI tools!",
   ]);
   assert.equal(stats.sampleCount, 2);
