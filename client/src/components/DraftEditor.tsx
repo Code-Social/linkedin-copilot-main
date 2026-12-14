@@ -297,7 +297,7 @@ export function DraftEditor({
                 {similar.kind === "post" && (
                   <Link
                     href={`/drafts/${similar.id}`}
-                    onClick={handleNavigationClick}
+                    onClick={handleGuardedNavigationClick}
                     className="mt-2 inline-block text-xs text-accent hover:underline"
                   >
                     Open it →
