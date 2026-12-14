@@ -165,45 +165,49 @@ Make sure you have **Node.js 22.13 or later** installed.
    npm install
    ```
 
-4. Start the development server:
+4. Start both the backend API server (port `4000`) and frontend client (port `3000`):
 
    ```bash
    npm run dev
+   ```
+
+   Or run them in separate terminals:
+
+   ```bash
+   npm run dev:server
+   npm run dev:client
    ```
 
 5. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 No database setup is required for local development. By default, data is stored in `./data/copilot.db`.
 
-## Database Configuration
+## Environment Configuration
 
-LinkedIn Copilot supports SQLite for local development and PostgreSQL for serverless deployments.
+LinkedIn Copilot runs as two separate workspaces: `server/` (REST API + database) and `client/` (Next.js frontend).
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `DATABASE_URL` | Required for serverless deployments | PostgreSQL connection string, such as one from Neon or Netlify DB. When set, PostgreSQL is used instead of SQLite. |
-| `NETLIFY_DATABASE_URL` | Automatically detected on Netlify | Netlify DB connection string. |
-| `DATABASE_PATH` | Optional | Custom location for the SQLite database file. Defaults to `./data/copilot.db` when PostgreSQL is not configured. |
+| Variable | Scope | Required | Description |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | `server` | Required for serverless / Postgres | PostgreSQL connection string, such as one from Neon or Netlify DB. When set, PostgreSQL is used instead of SQLite. |
+| `NETLIFY_DATABASE_URL` | `server` | Automatically detected on Netlify | Netlify DB connection string. |
+| `DATABASE_PATH` | `server` | Optional | Custom location for the SQLite database file. Defaults to `./data/copilot.db` when PostgreSQL is not configured. |
+| `PORT` | `server` | Optional | Port for the backend API server. Defaults to `4000`. |
+| `CORS_ORIGIN` | `server` | Optional | Allowed browser origin for direct CORS requests. Defaults to `http://localhost:3000`. |
+| `SERVER_URL` | `client` | Optional | Backend server URL used by Next.js SSR and `/api/*` rewrites. Defaults to `http://localhost:4000`. |
+| `NEXT_PUBLIC_API_URL` | `client` | Optional | Direct backend URL for browser fetches if bypassing the Next.js `/api/*` rewrite proxy. |
 
 When using a local SQLite database, no additional environment variables are needed.
 
 ## Deployment
 
-### Netlify or Vercel
+### Separate Client & Server Hosting
 
-Serverless functions cannot reliably persist data in a local SQLite file. Use PostgreSQL for these deployments.
-
-1. Create a PostgreSQL database.
-   - On Netlify, enable Netlify DB and use the automatically provided `NETLIFY_DATABASE_URL`.
-   - On other platforms, create a database with [Neon](https://neon.tech) and configure `DATABASE_URL`.
-2. Deploy the application.
-3. Database tables are created automatically on the first request.
-
-### Servers with Persistent Storage
-
-For platforms such as Railway, Render, Fly.io, or a VPS with persistent disk storage, SQLite can be used.
-
-Set `DATABASE_PATH` to a location on your persistent volume.
+1. **Deploy `server/`** to any Node.js 22.13+ host (Railway, Render, Fly.io, VPS, or serverless container):
+   - Build with `npm run build --workspace=server` and start with `npm run start --workspace=server`.
+   - Set `DATABASE_URL` (for PostgreSQL) or `DATABASE_PATH` (on a persistent disk), plus `CORS_ORIGIN` pointing to your frontend URL.
+2. **Deploy `client/`** to Vercel, Netlify, or any Next.js host:
+   - Set the root directory to `client` (or build with `npm run build --workspace=client`).
+   - Set `SERVER_URL` (and optionally `NEXT_PUBLIC_API_URL`) to your deployed `server/` URL.
 
 ### Important Security Note
 
@@ -214,17 +218,26 @@ Keep your deployment URL private or protect it with your hosting provider's acce
 ## Project Structure
 
 ```text
-src/
-├── app/
-│   ├── (workspace)/     # Dashboard, ideas, drafts, calendar,
-│   │                   # voice, and writing samples
-│   └── api/             # API route handlers
-│                        # (samples, ideas, drafts)
-├── components/           # Client UI components
-└── lib/
-    ├── memory.ts        # Repeat detection and writing statistics
-    ├── store.ts         # Data access
-    └── db.ts             # PostgreSQL / SQLite drivers and schema
+├── client/                       # Next.js 15 frontend workspace
+│   ├── public/                   # Static assets
+│   └── src/
+│       ├── app/                  # App Router pages & layout (calls server via HTTP)
+│       ├── components/           # Client React components
+│       └── lib/                  # Frontend API client, SSR backend fetcher, types & parsers
+├── server/                       # Standalone Node.js REST API workspace
+│   └── src/
+│       ├── index.ts              # HTTP server entrypoint
+│       ├── router.ts             # Route matching & CORS middleware
+│       ├── http.ts               # Request parsing & error handling
+│       ├── db.ts                 # PostgreSQL / SQLite drivers & schema
+│       ├── schemas.ts            # Zod request validation schemas
+│       ├── types.ts              # Backend domain interfaces
+│       ├── voice.ts              # Repeat detection & writing stats
+│       ├── repositories/         # Parameterized SQL data access & row mapping
+│       └── services/             # Business rules & aggregations
+├── docs/                         # Project documentation & screenshots
+├── data/                         # Local SQLite database (auto-created)
+└── package.json                  # npm workspaces root scripts
 ```
 
 ## Contributing
@@ -240,11 +253,11 @@ Contributions are welcome! Whether you're fixing a bug, improving the interface,
 5. Make your changes and test them.
 6. Open a pull request with a clear description of your changes.
 
-Please read the [Contributing Guide](CONTRIBUTING.md) before submitting a pull request.
+Please read the [Contributing Guide](docs/CONTRIBUTING.md) before submitting a pull request.
 
-Also make sure to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Also make sure to follow the [Code of Conduct](docs/CODE_OF_CONDUCT.md).
 
-For security-related issues, please refer to the [Security Policy](SECURITY.md).
+For security-related issues, please refer to the [Security Policy](docs/SECURITY.md).
 
 ## Troubleshooting
 
@@ -263,7 +276,7 @@ node --version
 Stop the process using port 3000, or start the development server on another available port:
 
 ```bash
-npm run dev -- --port 3001
+npm run dev:client -- --port 3001
 ```
 
 Then open [http://localhost:3001](http://localhost:3001).

@@ -1,0 +1,69 @@
+import { db, newId, now, type Row } from "../db.js";
+import type { Feedback, Sample } from "../types.js";
+
+const str = (v: unknown) => (v == null ? null : String(v));
+const num = (v: unknown) => (v == null ? null : Number(v));
+
+const toSample = (r: Row): Sample => ({
+  id: String(r.id),
+  text: String(r.text),
+  postedOn: str(r.posted_on),
+  topic: str(r.topic),
+  reactions: num(r.reactions),
+  comments: num(r.comments),
+  reposts: num(r.reposts),
+  feedback: (r.feedback as Feedback) ?? null,
+  notes: str(r.notes),
+  createdAt: String(r.created_at),
+});
+
+export async function listSamples(): Promise<Sample[]> {
+  return (await db.all("SELECT * FROM samples ORDER BY COALESCE(posted_on, created_at) DESC")).map(toSample);
+}
+
+export async function getSample(id: string): Promise<Sample | null> {
+  const r = await db.get("SELECT * FROM samples WHERE id = ?", [id]);
+  return r ? toSample(r) : null;
+}
+
+export async function createSample(input: Partial<Sample> & { text: string }): Promise<Sample> {
+  const id = newId();
+  await db.run(
+    "INSERT INTO samples (id, text, posted_on, topic, reactions, comments, reposts, feedback, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    [
+      id,
+      input.text.trim(),
+      input.postedOn ?? null,
+      input.topic ?? null,
+      input.reactions ?? null,
+      input.comments ?? null,
+      input.reposts ?? null,
+      input.feedback ?? null,
+      input.notes ?? null,
+      now(),
+    ],
+  );
+  return (await getSample(id))!;
+}
+
+export async function updateSample(id: string, patch: Partial<Sample>): Promise<Sample | null> {
+  const cur = await getSample(id);
+  if (!cur) return null;
+  const n = { ...cur, ...patch };
+  await db.run("UPDATE samples SET text=?, posted_on=?, topic=?, reactions=?, comments=?, reposts=?, feedback=?, notes=? WHERE id=?", [
+    n.text,
+    n.postedOn,
+    n.topic,
+    n.reactions,
+    n.comments,
+    n.reposts,
+    n.feedback,
+    n.notes,
+    id,
+  ]);
+  return getSample(id);
+}
+
+export async function deleteSample(id: string): Promise<void> {
+  await db.run("DELETE FROM samples WHERE id = ?", [id]);
+}

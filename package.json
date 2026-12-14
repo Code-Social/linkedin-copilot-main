@@ -13,33 +13,20 @@
     "self-hosted"
   ],
   "license": "MIT",
+  "workspaces": [
+    "client",
+    "server"
+  ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "dev": "npm run build --workspace=server && node -e \"const {spawn}=require('child_process');const p=[spawn('npm',['run','dev','--workspace=server'],{stdio:'inherit',shell:true}),spawn('npm',['run','dev','--workspace=client'],{stdio:'inherit',shell:true})];const stop=()=>p.forEach(c=>c.kill());process.on('SIGINT',stop);process.on('SIGTERM',stop);\"",
+    "dev:client": "npm run dev --workspace=client",
+    "dev:server": "npm run dev --workspace=server",
+    "build": "npm run build --workspace=server && npm run build --workspace=client",
+    "start": "node -e \"const {spawn}=require('child_process');const p=[spawn('npm',['run','start','--workspace=server'],{stdio:'inherit',shell:true}),spawn('npm',['run','start','--workspace=client'],{stdio:'inherit',shell:true})];const stop=()=>p.forEach(c=>c.kill());process.on('SIGINT',stop);process.on('SIGTERM',stop);\"",
+    "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client"
   },
   "engines": {
     "node": ">=22.13"
-  },
-  "dependencies": {
-    "@gsap/react": "^2.1.2",
-    "@neondatabase/serverless": "^1.2.0",
-    "gsap": "^3.15.1",
-    "next": "15.5.28",
-    "react": "19.1.10",
-    "react-dom": "19.1.10",
-    "server-only": "^0.0.1",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@types/node": "^22",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "autoprefixer": "^10.4.20",
-    "postcss": "^8.5.31",
-    "tailwindcss": "3.4.17",
-    "typescript": "5.6.3"
   },
   "overrides": {
     "next": {

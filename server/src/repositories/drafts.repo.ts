@@ -1,0 +1,68 @@
+import { db, newId, now, type Row } from "../db.js";
+import type { Draft } from "../types.js";
+
+const str = (v: unknown) => (v == null ? null : String(v));
+
+const toDraft = (r: Row): Draft => ({
+  id: String(r.id),
+  title: String(r.title),
+  body: String(r.body),
+  ideaId: str(r.idea_id),
+  category: str(r.category),
+  status: String(r.status) as Draft["status"],
+  scheduledFor: str(r.scheduled_for),
+  postedAt: str(r.posted_at),
+  createdAt: String(r.created_at),
+  updatedAt: String(r.updated_at),
+});
+
+export async function listDrafts(): Promise<Draft[]> {
+  return (await db.all("SELECT * FROM drafts ORDER BY updated_at DESC")).map(toDraft);
+}
+
+export async function getDraft(id: string): Promise<Draft | null> {
+  const r = await db.get("SELECT * FROM drafts WHERE id = ?", [id]);
+  return r ? toDraft(r) : null;
+}
+
+export async function insertDraft(input: {
+  title: string;
+  body: string;
+  ideaId: string | null;
+  category: string | null;
+  status: Draft["status"];
+  scheduledFor: string | null;
+  postedAt: string | null;
+}): Promise<Draft> {
+  const id = newId();
+  const t = now();
+  await db.run(
+    "INSERT INTO drafts (id, title, body, idea_id, category, status, scheduled_for, posted_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    [id, input.title, input.body, input.ideaId, input.category, input.status, input.scheduledFor, input.postedAt, t, t],
+  );
+  return (await getDraft(id))!;
+}
+
+export async function updateDraft(id: string, patch: Partial<Draft>): Promise<Draft | null> {
+  const cur = await getDraft(id);
+  if (!cur) return null;
+  const n = { ...cur, ...patch };
+  await db.run(
+    "UPDATE drafts SET title=?, body=?, idea_id=?, category=?, status=?, scheduled_for=?, posted_at=?, updated_at=? WHERE id=?",
+    [n.title, n.body, n.ideaId, n.category, n.status, n.scheduledFor, n.postedAt, now(), id],
+  );
+  return getDraft(id);
+}
+
+export async function deleteDraft(id: string): Promise<void> {
+  await db.run("DELETE FROM drafts WHERE id = ?", [id]);
+}
+
+export async function unlinkIdeaFromDrafts(ideaId: string): Promise<void> {
+  await db.run("UPDATE drafts SET idea_id = NULL WHERE idea_id = ?", [ideaId]);
+}
+
+export async function countActiveDrafts(): Promise<number> {
+  const row = await db.get("SELECT COUNT(*) as count FROM drafts WHERE status NOT IN ('posted', 'archived')");
+  return Number(row?.count ?? 0);
+}

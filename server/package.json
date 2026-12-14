@@ -1,0 +1,20 @@
+{
+  "name": "@linkedin-copilot/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsc && node -e \"const {spawn}=require('child_process');const p=[spawn('npx',['tsc','--watch','--preserveWatchOutput'],{stdio:'inherit',shell:true}),spawn('node',['--watch','dist/index.js'],{stdio:'inherit',shell:true})];const stop=()=>p.forEach(c=>c.kill());process.on('SIGINT',stop);process.on('SIGTERM',stop);\"",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "5.6.3"
+  }
+}
