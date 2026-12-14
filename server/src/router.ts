@@ -105,7 +105,11 @@ function matchRoute(method: string, pathname: string): { entry: RouteEntry; para
       const seg = entry.segments[i];
       const actual = pathSegments[i];
       if (seg.startsWith(":")) {
-        params[seg.slice(1)] = decodeURIComponent(actual);
+        try {
+          params[seg.slice(1)] = decodeURIComponent(actual);
+        } catch {
+          throw new HttpError(400, "Malformed URL encoding");
+        }
       } else if (seg !== actual) {
         matched = false;
         break;
@@ -129,7 +133,16 @@ export async function dispatchRequest(req: IncomingMessage, res: ServerResponse)
   }
 
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  const match = matchRoute(req.method || "GET", url.pathname);
+  let match: ReturnType<typeof matchRoute>;
+  try {
+    match = matchRoute(req.method || "GET", url.pathname);
+  } catch (err) {
+    if (err instanceof HttpError) {
+      sendJson(res, err.status, { error: err.message });
+      return;
+    }
+    throw err;
+  }
   if (!match) {
     sendJson(res, 404, { error: "Not found" });
     return;
