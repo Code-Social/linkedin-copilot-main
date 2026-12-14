@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { draftsApi, refreshWorkspaceCounts } from "@/lib/api";
 import { handleGuardedNavigationClick, registerUnsavedChangesGuard } from "@/lib/unsavedChanges";
-import { countWords } from "@/lib/format";
+import { countWords, fmtDate } from "@/lib/format";
 import { CATEGORIES, DRAFT_STATUSES, type Draft, type SimilarPost } from "@/lib/types";
 import { Button, CopyButton, ErrorNote, Field } from "./ui";
 import { PostMetricsBar } from "./PostMetricsBar";
