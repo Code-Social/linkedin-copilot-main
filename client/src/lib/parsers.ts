@@ -1,7 +1,2 @@
-/** Splits bulk-pasted posts separated by `---` lines and filters out empty/too-short snippets. */
-export function parseBulkPosts(raw: string): string[] {
-  return raw
-    .split(/^\s*-{3,}\s*$/m)
-    .map((p) => p.trim())
-    .filter((p) => p.length > 20);
-}
+/** Re-export the parser shared with the server to keep preview and persistence in sync. */
+export { parseBulkPosts } from "../../../server/src/shared/parsers.js";
