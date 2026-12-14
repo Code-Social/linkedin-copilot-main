@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { draftsApi, fmtDate, refreshWorkspaceCounts } from "@/lib/api";
+import { draftsApi, refreshWorkspaceCounts } from "@/lib/api";
 import { handleGuardedNavigationClick, registerUnsavedChangesGuard } from "@/lib/unsavedChanges";
 import { countWords } from "@/lib/format";
 import { CATEGORIES, DRAFT_STATUSES, type Draft, type SimilarPost } from "@/lib/types";
