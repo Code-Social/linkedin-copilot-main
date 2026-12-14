@@ -62,6 +62,8 @@ test("computeStats counts averages, emoji, em dashes, hashtags, question endings
   ]);
   assert.equal(stats.sampleCount, 2);
   assert.equal(stats.avgWords, 7);
+  assert.equal(stats.avgSentenceWords, 7);
+  assert.equal(stats.avgParagraphLines, 1);
   assert.equal(stats.emojiPerPost, 1);
   assert.equal(stats.emDashPerPost, 1);
   assert.equal(stats.hashtagPerPost, 1);
