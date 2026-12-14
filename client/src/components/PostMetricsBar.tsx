@@ -1,13 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { countWords } from "@/lib/format";
 
 const LINKEDIN_MAX_CHARS = 3000;
 const LINKEDIN_WARN_CHARS = 2700;
 const LINKEDIN_HOOK_LIMIT = 210;
-
-const countWords = (text: string) =>
-  text.split(/\s+/).filter(Boolean).length;
 
 export function PostMetricsBar({
   text,

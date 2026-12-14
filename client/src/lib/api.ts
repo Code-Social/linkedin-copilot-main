@@ -1,6 +1,7 @@
 "use client";
 
 import type { Draft, Feedback, Idea, Sample, WorkspaceCounts } from "@/lib/types";
+export { fmtDate, ymd } from "@/lib/format";
 
 const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
@@ -48,11 +49,6 @@ export const samplesApi = {
   update: (id: string, payload: Partial<Sample> & { feedback?: Feedback }) => api<Sample>(`/api/samples/${id}`, "PATCH", payload),
   remove: (id: string) => api(`/api/samples/${id}`, "DELETE"),
 };
-
-export const fmtDate = (iso: string | null | undefined, opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }) =>
-  iso ? new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString(undefined, opts) : "";
-
-export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export function refreshWorkspaceCounts() {
   if (typeof window !== "undefined") {
