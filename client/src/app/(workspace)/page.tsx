@@ -111,7 +111,7 @@ export default async function Dashboard() {
 function Stat({ value, label }: { value: number | string; label: string }) {
   return (
     <div>
-      <div className="font-serif text-2xl">{value}</div>
+      <div className="text-2xl">{value}</div>
       <div className="text-xs text-ink-faint">{label}</div>
     </div>
   );

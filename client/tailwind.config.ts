@@ -7,6 +7,7 @@ export default {
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         serif: ["var(--font-serif)", "ui-serif", "Georgia", "serif"],
+        historia: ["Historia", "serif"],
       },
       colors: {
         ink: { DEFAULT: "#1c1b19", soft: "#55524c", faint: "#8d8980" },
