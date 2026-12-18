@@ -64,6 +64,8 @@ export async function updateSample(id: string, patch: Partial<Sample>): Promise<
   return getSample(id);
 }
 
-export async function deleteSample(id: string): Promise<void> {
+export async function deleteSample(id: string): Promise<boolean> {
+  if (!(await getSample(id))) return false;
   await db.run("DELETE FROM samples WHERE id = ?", [id]);
+  return true;
 }

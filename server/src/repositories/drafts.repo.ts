@@ -54,8 +54,10 @@ export async function updateDraft(id: string, patch: Partial<Draft>): Promise<Dr
   return getDraft(id);
 }
 
-export async function deleteDraft(id: string): Promise<void> {
+export async function deleteDraft(id: string): Promise<boolean> {
+  if (!(await getDraft(id))) return false;
   await db.run("DELETE FROM drafts WHERE id = ?", [id]);
+  return true;
 }
 
 export async function unlinkIdeaFromDrafts(ideaId: string): Promise<void> {

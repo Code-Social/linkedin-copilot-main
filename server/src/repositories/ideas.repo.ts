@@ -76,8 +76,10 @@ export async function updateIdea(id: string, patch: Partial<Idea>): Promise<Idea
   return getIdea(id);
 }
 
-export async function deleteIdea(id: string): Promise<void> {
+export async function deleteIdea(id: string): Promise<boolean> {
+  if (!(await getIdea(id))) return false;
   await db.run("DELETE FROM ideas WHERE id = ?", [id]);
+  return true;
 }
 
 export async function countOpenIdeas(): Promise<number> {

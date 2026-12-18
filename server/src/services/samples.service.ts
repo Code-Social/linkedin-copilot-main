@@ -22,6 +22,6 @@ export async function updateSample(id: string, patch: Partial<Sample>): Promise<
   return samplesRepo.updateSample(id, patch);
 }
 
-export async function deleteSample(id: string): Promise<void> {
-  await samplesRepo.deleteSample(id);
+export async function deleteSample(id: string): Promise<boolean> {
+  return samplesRepo.deleteSample(id);
 }
