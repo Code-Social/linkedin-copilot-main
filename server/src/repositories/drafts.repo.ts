@@ -54,8 +54,12 @@ export async function updateDraft(id: string, patch: Partial<Draft>): Promise<Dr
   return getDraft(id);
 }
 
-export async function deleteDraft(id: string): Promise<void> {
-  await db.run("DELETE FROM drafts WHERE id = ?", [id]);
+export async function deleteDraft(id: string): Promise<boolean> {
+  // RETURNING (supported by both the SQLite and Postgres drivers) makes
+  // this atomic: a check-then-delete could report success for a row a
+  // concurrent request already removed.
+  const rows = await db.all("DELETE FROM drafts WHERE id = ? RETURNING id", [id]);
+  return rows.length > 0;
 }
 
 export async function unlinkIdeaFromDrafts(ideaId: string): Promise<void> {

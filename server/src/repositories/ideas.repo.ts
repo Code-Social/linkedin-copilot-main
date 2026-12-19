@@ -76,8 +76,12 @@ export async function updateIdea(id: string, patch: Partial<Idea>): Promise<Idea
   return getIdea(id);
 }
 
-export async function deleteIdea(id: string): Promise<void> {
-  await db.run("DELETE FROM ideas WHERE id = ?", [id]);
+export async function deleteIdea(id: string): Promise<boolean> {
+  // RETURNING (supported by both the SQLite and Postgres drivers) makes
+  // this atomic: a check-then-delete could report success for a row a
+  // concurrent request already removed.
+  const rows = await db.all("DELETE FROM ideas WHERE id = ? RETURNING id", [id]);
+  return rows.length > 0;
 }
 
 export async function countOpenIdeas(): Promise<number> {

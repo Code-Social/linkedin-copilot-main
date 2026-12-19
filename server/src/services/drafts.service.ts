@@ -65,6 +65,6 @@ export async function updateDraft(id: string, patch: Partial<Draft>): Promise<Dr
   return updated;
 }
 
-export async function deleteDraft(id: string): Promise<void> {
-  await draftsRepo.deleteDraft(id);
+export async function deleteDraft(id: string): Promise<boolean> {
+  return draftsRepo.deleteDraft(id);
 }

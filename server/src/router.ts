@@ -47,7 +47,7 @@ register("PATCH", "/api/ideas/:id", async ({ req, params }) => {
   return updated;
 });
 register("DELETE", "/api/ideas/:id", async ({ params }) => {
-  await ideasService.deleteIdea(params.id);
+  if (!(await ideasService.deleteIdea(params.id))) throw new HttpError(404, "Idea not found");
   return { ok: true };
 });
 
@@ -72,7 +72,7 @@ register("PATCH", "/api/drafts/:id", async ({ req, params }) => {
   return updated;
 });
 register("DELETE", "/api/drafts/:id", async ({ params }) => {
-  await draftsService.deleteDraft(params.id);
+  if (!(await draftsService.deleteDraft(params.id))) throw new HttpError(404, "Draft not found");
   return { ok: true };
 });
 
@@ -90,7 +90,7 @@ register("PATCH", "/api/samples/:id", async ({ req, params }) => {
   return updated;
 });
 register("DELETE", "/api/samples/:id", async ({ params }) => {
-  await samplesService.deleteSample(params.id);
+  if (!(await samplesService.deleteSample(params.id))) throw new HttpError(404, "Sample not found");
   return { ok: true };
 });
 
