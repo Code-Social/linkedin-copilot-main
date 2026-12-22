@@ -266,7 +266,7 @@ export function DraftEditor({
             <Button
               onClick={() => void save()}
               loading={busy}
-              disabled={!dirty}
+              disabled={!dirty || !title.trim()}
             >
               Save
             </Button>
