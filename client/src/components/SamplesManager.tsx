@@ -36,6 +36,7 @@ export function SamplesManager({ samples }: { samples: Sample[] }) {
   const [bulk, setBulk] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
 
   const shown = samples.filter((s) => {
     const matchesFilter =
@@ -55,11 +56,12 @@ export function SamplesManager({ samples }: { samples: Sample[] }) {
   });
 
   async function rate(s: Sample, fb: Feedback) {
+    setListError(null);
     try {
       await samplesApi.update(s.id, { feedback: s.feedback === fb ? null : fb });
       router.refresh();
     } catch (e) {
-      alert((e as Error).message);
+      setListError(e instanceof Error && e.message ? e.message : "Failed to update rating.");
     }
   }
 
@@ -119,6 +121,12 @@ export function SamplesManager({ samples }: { samples: Sample[] }) {
         ))}
       </div>
 
+      {listError && (
+        <div className="mb-5">
+          <ErrorNote error={listError} />
+        </div>
+      )}
+
       {shown.length === 0 ? (
         <Empty>
           {samples.length === 0
@@ -133,7 +141,9 @@ export function SamplesManager({ samples }: { samples: Sample[] }) {
             <article key={s.id} className="card break-inside-avoid p-5">
               <p className="post-text line-clamp-[12] text-[14px]">{s.text}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-faint">
-                {s.postedOn && <span>{new Date(s.postedOn).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>}                {s.comments != null && <span>💬 {s.comments}</span>}
+                {s.postedOn && <span>{fmtDate(s.postedOn, { month: "short", day: "numeric", year: "numeric" })}</span>}
+                {s.reactions != null && <span>👏 {s.reactions}</span>}
+                {s.comments != null && <span>💬 {s.comments}</span>}
                 {s.reposts != null && <span>🔁 {s.reposts}</span>}
               </div>
               {s.notes && <p className="mt-2 text-xs italic text-ink-soft">{s.notes}</p>}
@@ -227,7 +237,7 @@ function SampleForm({
   initial: Form;
   onClose: () => void;
   onSubmit: (f: Form) => Promise<void>;
-  onDelete?: () => void;
+  onDelete?: () => Promise<void>;
 }) {
   const [f, setF] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -277,7 +287,21 @@ function SampleForm({
         <ErrorNote error={error} />
         <div className="flex items-center justify-between">
           {onDelete ? (
-            <Button variant="danger" onClick={onDelete}>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  await onDelete();
+                } catch (e) {
+                  setError(e instanceof Error && e.message ? e.message : "Failed to delete sample.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
               Delete
             </Button>
           ) : (
