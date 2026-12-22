@@ -64,6 +64,10 @@ export async function updateSample(id: string, patch: Partial<Sample>): Promise<
   return getSample(id);
 }
 
-export async function deleteSample(id: string): Promise<void> {
-  await db.run("DELETE FROM samples WHERE id = ?", [id]);
+export async function deleteSample(id: string): Promise<boolean> {
+  // RETURNING (supported by both the SQLite and Postgres drivers) makes
+  // this atomic: a check-then-delete could report success for a row a
+  // concurrent request already removed.
+  const rows = await db.all("DELETE FROM samples WHERE id = ? RETURNING id", [id]);
+  return rows.length > 0;
 }

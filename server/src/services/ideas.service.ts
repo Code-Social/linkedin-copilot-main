@@ -14,7 +14,8 @@ export async function updateIdea(id: string, patch: Partial<Idea>): Promise<Idea
   return ideasRepo.updateIdea(id, patch);
 }
 
-export async function deleteIdea(id: string): Promise<void> {
-  await ideasRepo.deleteIdea(id);
-  await draftsRepo.unlinkIdeaFromDrafts(id);
+export async function deleteIdea(id: string): Promise<boolean> {
+  const deleted = await ideasRepo.deleteIdea(id);
+  if (deleted) await draftsRepo.unlinkIdeaFromDrafts(id);
+  return deleted;
 }
