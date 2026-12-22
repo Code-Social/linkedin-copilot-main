@@ -1,6 +1,2 @@
-export function parseBulkPosts(raw: string): string[] {
-  return raw
-    .split(/^\s*-{3,}\s*$/m)
-    .map((p) => p.trim())
-    .filter((p) => p.length > 20);
-}
+/** Keep existing server imports stable while delegating to the shared parser. */
+export { parseBulkPosts } from "./shared/parsers.js";
