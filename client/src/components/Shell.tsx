@@ -152,7 +152,7 @@ export function Shell({
           className="mb-6 flex items-center gap-2 px-2.5"
         >
           <img src="/icon.svg" alt="" className="h-6 w-6" />
-          <span className="font-serif text-[17px]">LinkedIn Copilot</span>
+          <span className="font-historia font-semibold text-[17px]">LinkedIn Copilot</span>
         </Link>
 
         <button
@@ -178,7 +178,7 @@ export function Shell({
           className="text-sm"
           aria-label="Menu"
         >
-          ☰ <span className="font-serif text-base">LinkedIn Copilot</span>
+          ☰ <span className="font-historia font-bold text-base ">LinkedIn Copilot</span>
         </button>
 
         <button

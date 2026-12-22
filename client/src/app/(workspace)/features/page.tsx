@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LinkButton, PageHeader } from "@/components/ui";
-import "./test.css";
 
 export const metadata: Metadata = {
   title: "Features | LinkedIn Copilot",
