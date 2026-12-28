@@ -1,4 +1,4 @@
-import { db, newId, now, type Row } from "../db.js";
+import { buildPatch, db, newId, now, type Row } from "../db.js";
 import type { Feedback, Sample } from "../types.js";
 
 const str = (v: unknown) => (v == null ? null : String(v));
@@ -46,22 +46,23 @@ export async function createSample(input: Partial<Sample> & { text: string }): P
   return (await getSample(id))!;
 }
 
+const SAMPLE_PATCH_COLUMNS = {
+  text: "text",
+  postedOn: "posted_on",
+  topic: "topic",
+  reactions: "reactions",
+  comments: "comments",
+  reposts: "reposts",
+  feedback: "feedback",
+  notes: "notes",
+} as const;
+
 export async function updateSample(id: string, patch: Partial<Sample>): Promise<Sample | null> {
-  const cur = await getSample(id);
-  if (!cur) return null;
-  const n = { ...cur, ...patch };
-  await db.run("UPDATE samples SET text=?, posted_on=?, topic=?, reactions=?, comments=?, reposts=?, feedback=?, notes=? WHERE id=?", [
-    n.text,
-    n.postedOn,
-    n.topic,
-    n.reactions,
-    n.comments,
-    n.reposts,
-    n.feedback,
-    n.notes,
-    id,
-  ]);
-  return getSample(id);
+  const { sets, values } = buildPatch(patch, SAMPLE_PATCH_COLUMNS);
+  if (sets.length === 0) return getSample(id);
+  values.push(id);
+  const rows = await db.all(`UPDATE samples SET ${sets.join(", ")} WHERE id = ? RETURNING *`, values);
+  return rows[0] ? toSample(rows[0]) : null;
 }
 
 export async function deleteSample(id: string): Promise<boolean> {

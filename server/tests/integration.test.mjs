@@ -172,3 +172,97 @@ test("HTTP reports validation errors, malformed JSON, missing routes, and oversi
   });
   assert.equal(oversized.response.status, 413);
 });
+
+test("concurrent partial PATCH updates preserve unrelated fields across drafts, ideas, and samples", async () => {
+  const idea = await ideasService.createIdea({ title: "Original idea", scheduledFor: null });
+  const draft = await draftsService.createDraft({ title: "Original draft", body: "Original body", scheduledFor: null });
+  const sample = await samplesService.createSample({ text: "Sample text with enough content", topic: "Old", notes: "Initial" });
+
+  await Promise.all([
+    request(`/api/ideas/${idea.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Renamed idea" }),
+    }),
+    request(`/api/ideas/${idea.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scheduledFor: "2026-12-30" }),
+    }),
+    request(`/api/drafts/${draft.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Renamed draft" }),
+    }),
+    request(`/api/drafts/${draft.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scheduledFor: "2026-12-31" }),
+    }),
+    request(`/api/samples/${sample.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ topic: "Engineering" }),
+    }),
+    request(`/api/samples/${sample.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ notes: "Updated note" }),
+    }),
+  ]);
+
+  const updatedIdea = (await ideasService.listIdeas()).find((i) => i.id === idea.id);
+  assert.equal(updatedIdea.title, "Renamed idea");
+  assert.equal(updatedIdea.scheduledFor, "2026-12-30");
+
+  const updatedDraft = (await draftsService.getDraftEditorData(draft.id)).draft;
+  assert.equal(updatedDraft.title, "Renamed draft");
+  assert.equal(updatedDraft.scheduledFor, "2026-12-31");
+  assert.equal(updatedDraft.body, "Original body");
+
+  const updatedSample = (await samplesService.listSamples()).find((s) => s.id === sample.id);
+  assert.equal(updatedSample.topic, "Engineering");
+  assert.equal(updatedSample.notes, "Updated note");
+
+  const missingPatch = await request("/api/drafts/nonexistent-id", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ title: "Nope" }),
+  });
+  assert.equal(missingPatch.response.status, 404);
+});
+
+test("db.transaction rolls back multi-step writes on failure and commits on success", async () => {
+  const { db } = await import("../dist/db.js");
+  const ideasRepo = await import("../dist/repositories/ideas.repo.js");
+  const samplesRepo = await import("../dist/repositories/samples.repo.js");
+
+  const idea = await ideasService.createIdea({ title: "Rollback idea" });
+  const draft = await draftsService.createDraft({ body: "Linked draft for rollback test", ideaId: idea.id });
+  const beforeSamples = (await samplesService.listSamples()).length;
+
+  await assert.rejects(
+    () =>
+      db.transaction(async () => {
+        await ideasRepo.deleteIdea(idea.id);
+        throw new Error("Simulated failure after delete");
+      }),
+    /Simulated failure after delete/,
+  );
+
+  assert.ok((await ideasService.listIdeas()).some((i) => i.id === idea.id));
+
+  await assert.rejects(
+    () =>
+      db.transaction(async () => {
+        await samplesRepo.createSample({ text: "Sample inside failing transaction" });
+        throw new Error("Simulated bulk failure");
+      }),
+    /Simulated bulk failure/,
+  );
+
+  assert.equal((await samplesService.listSamples()).length, beforeSamples);
+
+  assert.equal(await ideasService.deleteIdea(idea.id), true);
+  assert.equal((await draftsService.getDraftEditorData(draft.id)).draft.ideaId, null);
+});

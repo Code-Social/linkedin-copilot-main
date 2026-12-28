@@ -1,4 +1,4 @@
-import { db, newId, now, parseJson, type Row } from "../db.js";
+import { buildPatch, db, newId, now, parseJson, type Row } from "../db.js";
 import type { Idea } from "../types.js";
 
 const str = (v: unknown) => (v == null ? null : String(v));
@@ -52,28 +52,25 @@ export async function createIdea(input: Partial<Idea> & { title: string }): Prom
   return (await getIdea(id))!;
 }
 
+const IDEA_PATCH_COLUMNS = {
+  title: "title",
+  description: "description",
+  category: "category",
+  status: "status",
+  notes: "notes",
+  hook: "hook",
+  links: { col: "links", encode: (v: unknown) => JSON.stringify(v) },
+  tags: { col: "tags", encode: (v: unknown) => JSON.stringify(v) },
+  priority: "priority",
+  scheduledFor: "scheduled_for",
+};
+
 export async function updateIdea(id: string, patch: Partial<Idea>): Promise<Idea | null> {
-  const cur = await getIdea(id);
-  if (!cur) return null;
-  const n = { ...cur, ...patch };
-  await db.run(
-    "UPDATE ideas SET title=?, description=?, category=?, status=?, notes=?, hook=?, links=?, tags=?, priority=?, scheduled_for=?, updated_at=? WHERE id=?",
-    [
-      n.title,
-      n.description,
-      n.category,
-      n.status,
-      n.notes,
-      n.hook,
-      JSON.stringify(n.links),
-      JSON.stringify(n.tags),
-      n.priority,
-      n.scheduledFor,
-      now(),
-      id,
-    ],
-  );
-  return getIdea(id);
+  const { sets, values } = buildPatch(patch, IDEA_PATCH_COLUMNS);
+  sets.push("updated_at = ?");
+  values.push(now(), id);
+  const rows = await db.all(`UPDATE ideas SET ${sets.join(", ")} WHERE id = ? RETURNING *`, values);
+  return rows[0] ? toIdea(rows[0]) : null;
 }
 
 export async function deleteIdea(id: string): Promise<boolean> {
