@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { draftsApi, ideasApi, ymd } from "@/lib/api";
 import type { Draft, Idea } from "@/lib/types";
+import { ErrorNote } from "./ui";
 
 type Item = {
   id: string;
@@ -40,6 +41,26 @@ export function Calendar({ ideas, drafts, sampleTopics }: { ideas: Idea[]; draft
   });
   const [over, setOver] = useState<string | null>(null);
   const [pending, setPending] = useState<Record<string, string | null>>({});
+  const [error, setError] = useState<string | null>(null);
+  const inFlightRef = useRef(new Set<string>());
+  const reqSeqRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    setPending((prev) => {
+      const keys = Object.keys(prev);
+      if (keys.length === 0) return prev;
+      const next: Record<string, string | null> = {};
+      let changed = false;
+      for (const id of keys) {
+        if (inFlightRef.current.has(id)) {
+          next[id] = prev[id];
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [ideas, drafts]);
 
   const items: Item[] = useMemo(() => {
     const draftIdeaIds = new Set(drafts.map((d) => d.ideaId).filter(Boolean));
@@ -100,23 +121,39 @@ export function Calendar({ ideas, drafts, sampleTopics }: { ideas: Idea[]; draft
   }, [themes, sampleTopics, monthKey]);
 
   async function move(id: string, kind: Item["kind"], date: string | null) {
+    const seq = (reqSeqRef.current[id] ?? 0) + 1;
+    reqSeqRef.current[id] = seq;
+    inFlightRef.current.add(id);
+    setError(null);
     setPending((p) => ({ ...p, [id]: date }));
     try {
       await (kind === "idea" ? ideasApi.update(id, { scheduledFor: date }) : draftsApi.update(id, { scheduledFor: date }));
+      if (reqSeqRef.current[id] === seq) {
+        inFlightRef.current.delete(id);
+      }
       router.refresh();
-    } catch {
-      setPending((p) => {
-        const { [id]: _, ...rest } = p;
-        return rest;
-      });
+    } catch (err) {
+      if (reqSeqRef.current[id] === seq) {
+        inFlightRef.current.delete(id);
+        setPending((p) => {
+          const { [id]: _, ...rest } = p;
+          return rest;
+        });
+        setError(err instanceof Error ? err.message : "Failed to update schedule.");
+      }
     }
   }
 
   function onDrop(e: React.DragEvent, date: string | null) {
     e.preventDefault();
     setOver(null);
-    const [kind, id] = e.dataTransfer.getData("text/plain").split(":");
-    if (id) move(id, kind as Item["kind"], date);
+    const raw = e.dataTransfer.getData("text/plain");
+    const sep = raw.indexOf(":");
+    if (sep === -1) return;
+    const kind = raw.slice(0, sep);
+    const id = raw.slice(sep + 1).trim();
+    if ((kind !== "idea" && kind !== "draft") || !id) return;
+    move(id, kind, date);
   }
 
   const today = ymd(new Date());
@@ -138,6 +175,21 @@ export function Calendar({ ideas, drafts, sampleTopics }: { ideas: Idea[]; draft
             </button>
           </div>
         </div>
+        {error && (
+          <div className="mb-4 flex items-start gap-2">
+            <div className="flex-1">
+              <ErrorNote error={error} />
+            </div>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="rounded px-2 py-1.5 text-xs text-red-800 hover:bg-red-100"
+              aria-label="Dismiss error"
+            >
+              ✕
+            </button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <div className="grid min-w-[640px] grid-cols-7 overflow-hidden rounded-xl border border-line bg-line [gap:1px]">
             {WEEKDAYS.map((w) => (
