@@ -1,3 +1,4 @@
+import { db } from "../db.js";
 import { parseBulkPosts } from "../parsers.js";
 import type { Sample } from "../types.js";
 import * as samplesRepo from "../repositories/samples.repo.js";
@@ -12,9 +13,12 @@ export async function createSample(input: Partial<Sample> & { text: string }): P
 
 export async function createSamplesBulk(rawText: string): Promise<{ created: number }> {
   const posts = parseBulkPosts(rawText);
-  for (const text of posts) {
-    await samplesRepo.createSample({ text });
-  }
+  if (posts.length === 0) return { created: 0 };
+  await db.transaction(async () => {
+    for (const text of posts) {
+      await samplesRepo.createSample({ text });
+    }
+  });
   return { created: posts.length };
 }
 

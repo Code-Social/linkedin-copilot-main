@@ -1,4 +1,4 @@
-import { db, newId, now, type Row } from "../db.js";
+import { buildPatch, db, newId, now, type Row } from "../db.js";
 import type { Draft } from "../types.js";
 
 const str = (v: unknown) => (v == null ? null : String(v));
@@ -43,15 +43,22 @@ export async function insertDraft(input: {
   return (await getDraft(id))!;
 }
 
+const DRAFT_PATCH_COLUMNS = {
+  title: "title",
+  body: "body",
+  ideaId: "idea_id",
+  category: "category",
+  status: "status",
+  scheduledFor: "scheduled_for",
+  postedAt: "posted_at",
+} as const;
+
 export async function updateDraft(id: string, patch: Partial<Draft>): Promise<Draft | null> {
-  const cur = await getDraft(id);
-  if (!cur) return null;
-  const n = { ...cur, ...patch };
-  await db.run(
-    "UPDATE drafts SET title=?, body=?, idea_id=?, category=?, status=?, scheduled_for=?, posted_at=?, updated_at=? WHERE id=?",
-    [n.title, n.body, n.ideaId, n.category, n.status, n.scheduledFor, n.postedAt, now(), id],
-  );
-  return getDraft(id);
+  const { sets, values } = buildPatch(patch, DRAFT_PATCH_COLUMNS);
+  sets.push("updated_at = ?");
+  values.push(now(), id);
+  const rows = await db.all(`UPDATE drafts SET ${sets.join(", ")} WHERE id = ? RETURNING *`, values);
+  return rows[0] ? toDraft(rows[0]) : null;
 }
 
 export async function deleteDraft(id: string): Promise<boolean> {
