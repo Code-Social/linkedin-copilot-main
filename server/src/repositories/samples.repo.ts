@@ -46,22 +46,61 @@ export async function createSample(input: Partial<Sample> & { text: string }): P
   return (await getSample(id))!;
 }
 
+export async function createSamples(texts: string[]): Promise<number> {
+  if (texts.length === 0) return 0;
+  const t = now();
+  await db.transaction(
+    texts.map((text) => ({
+      sql: "INSERT INTO samples (id, text, posted_on, topic, reactions, comments, reposts, feedback, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      params: [newId(), text.trim(), null, null, null, null, null, null, null, t],
+    })),
+  );
+  return texts.length;
+}
+
 export async function updateSample(id: string, patch: Partial<Sample>): Promise<Sample | null> {
-  const cur = await getSample(id);
-  if (!cur) return null;
-  const n = { ...cur, ...patch };
-  await db.run("UPDATE samples SET text=?, posted_on=?, topic=?, reactions=?, comments=?, reposts=?, feedback=?, notes=? WHERE id=?", [
-    n.text,
-    n.postedOn,
-    n.topic,
-    n.reactions,
-    n.comments,
-    n.reposts,
-    n.feedback,
-    n.notes,
-    id,
-  ]);
-  return getSample(id);
+  const sets: string[] = [];
+  const params: unknown[] = [];
+
+  if (patch.text !== undefined) {
+    sets.push("text = ?");
+    params.push(patch.text);
+  }
+  if (patch.postedOn !== undefined) {
+    sets.push("posted_on = ?");
+    params.push(patch.postedOn);
+  }
+  if (patch.topic !== undefined) {
+    sets.push("topic = ?");
+    params.push(patch.topic);
+  }
+  if (patch.reactions !== undefined) {
+    sets.push("reactions = ?");
+    params.push(patch.reactions);
+  }
+  if (patch.comments !== undefined) {
+    sets.push("comments = ?");
+    params.push(patch.comments);
+  }
+  if (patch.reposts !== undefined) {
+    sets.push("reposts = ?");
+    params.push(patch.reposts);
+  }
+  if (patch.feedback !== undefined) {
+    sets.push("feedback = ?");
+    params.push(patch.feedback);
+  }
+  if (patch.notes !== undefined) {
+    sets.push("notes = ?");
+    params.push(patch.notes);
+  }
+
+  if (sets.length === 0) return getSample(id);
+
+  params.push(id);
+
+  const row = await db.get(`UPDATE samples SET ${sets.join(", ")} WHERE id = ? RETURNING *`, params);
+  return row ? toSample(row) : null;
 }
 
 export async function deleteSample(id: string): Promise<boolean> {

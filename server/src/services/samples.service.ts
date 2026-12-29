@@ -12,10 +12,8 @@ export async function createSample(input: Partial<Sample> & { text: string }): P
 
 export async function createSamplesBulk(rawText: string): Promise<{ created: number }> {
   const posts = parseBulkPosts(rawText);
-  for (const text of posts) {
-    await samplesRepo.createSample({ text });
-  }
-  return { created: posts.length };
+  const created = await samplesRepo.createSamples(posts);
+  return { created };
 }
 
 export async function updateSample(id: string, patch: Partial<Sample>): Promise<Sample | null> {

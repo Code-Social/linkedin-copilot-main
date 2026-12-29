@@ -44,14 +44,48 @@ export async function insertDraft(input: {
 }
 
 export async function updateDraft(id: string, patch: Partial<Draft>): Promise<Draft | null> {
-  const cur = await getDraft(id);
-  if (!cur) return null;
-  const n = { ...cur, ...patch };
-  await db.run(
-    "UPDATE drafts SET title=?, body=?, idea_id=?, category=?, status=?, scheduled_for=?, posted_at=?, updated_at=? WHERE id=?",
-    [n.title, n.body, n.ideaId, n.category, n.status, n.scheduledFor, n.postedAt, now(), id],
-  );
-  return getDraft(id);
+  const sets: string[] = [];
+  const params: unknown[] = [];
+
+  if (patch.title !== undefined) {
+    sets.push("title = ?");
+    params.push(patch.title);
+  }
+  if (patch.body !== undefined) {
+    sets.push("body = ?");
+    params.push(patch.body);
+  }
+  if (patch.ideaId !== undefined) {
+    sets.push("idea_id = ?");
+    params.push(patch.ideaId);
+  }
+  if (patch.category !== undefined) {
+    sets.push("category = ?");
+    params.push(patch.category);
+  }
+  if (patch.status !== undefined) {
+    sets.push("status = ?");
+    params.push(patch.status);
+  }
+  if (patch.scheduledFor !== undefined) {
+    sets.push("scheduled_for = ?");
+    params.push(patch.scheduledFor);
+  }
+  if (patch.postedAt !== undefined) {
+    sets.push("posted_at = ?");
+    params.push(patch.postedAt);
+  } else if (patch.status === "posted") {
+    sets.push("posted_at = COALESCE(posted_at, ?)");
+    params.push(now());
+  }
+
+  if (sets.length === 0) return getDraft(id);
+
+  sets.push("updated_at = ?");
+  params.push(now(), id);
+
+  const row = await db.get(`UPDATE drafts SET ${sets.join(", ")} WHERE id = ? RETURNING *`, params);
+  return row ? toDraft(row) : null;
 }
 
 export async function deleteDraft(id: string): Promise<boolean> {

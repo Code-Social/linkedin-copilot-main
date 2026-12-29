@@ -48,15 +48,7 @@ export async function createDraft(input: Partial<Draft> & { body: string }): Pro
 }
 
 export async function updateDraft(id: string, patch: Partial<Draft>): Promise<Draft | null> {
-  const cur = await draftsRepo.getDraft(id);
-  if (!cur) return null;
-
-  const nextPatch = { ...patch };
-  if (nextPatch.status === "posted" && !cur.postedAt && !nextPatch.postedAt) {
-    nextPatch.postedAt = now();
-  }
-
-  const updated = await draftsRepo.updateDraft(id, nextPatch);
+  const updated = await draftsRepo.updateDraft(id, patch);
   if (!updated) return null;
 
   if (updated.ideaId && updated.status !== "archived") {
