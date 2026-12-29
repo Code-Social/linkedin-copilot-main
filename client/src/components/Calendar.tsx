@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { draftsApi, ideasApi, ymd } from "@/lib/api";
 import type { Draft, Idea } from "@/lib/types";
+import { ErrorNote } from "./ui";
 
 type Item = {
   id: string;
@@ -32,6 +33,13 @@ const LEGEND = [
 ];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+type PendingMove = {
+  date: string | null;
+  baseDate: string | null;
+  requestId: number;
+  confirmed: boolean;
+};
+
 export function Calendar({ ideas, drafts, sampleTopics }: { ideas: Idea[]; drafts: Draft[]; sampleTopics: { topic: string | null; date: string | null }[] }) {
   const router = useRouter();
   const [cursor, setCursor] = useState(() => {
@@ -39,29 +47,61 @@ export function Calendar({ ideas, drafts, sampleTopics }: { ideas: Idea[]; draft
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   const [over, setOver] = useState<string | null>(null);
-  const [pending, setPending] = useState<Record<string, string | null>>({});
+  const [pending, setPending] = useState<Record<string, PendingMove>>({});
+  const [error, setError] = useState<string | null>(null);
+  const moveSeqRef = useRef(0);
+  const latestMoveRef = useRef<Record<string, number>>({});
 
-  const items: Item[] = useMemo(() => {
+  const { serverItems, serverScheduledFor } = useMemo(() => {
     const draftIdeaIds = new Set(drafts.map((d) => d.ideaId).filter(Boolean));
+    const scheduled = new Map<string, string | null>();
+    const activeDrafts = drafts.filter((d) => d.status !== "archived");
+    const activeIdeas = ideas.filter((i) => i.status !== "archived" && !draftIdeaIds.has(i.id));
+    for (const d of activeDrafts) scheduled.set(d.id, d.scheduledFor);
+    for (const i of activeIdeas) scheduled.set(i.id, i.scheduledFor);
     const all: Item[] = [
-      ...drafts
-        .filter((d) => d.status !== "archived")
-        .map((d) => ({
-          id: d.id,
-          kind: "draft" as const,
-          title: d.title,
-          status: d.status,
-          category: d.category,
-          date: d.status === "posted" ? (d.scheduledFor ?? d.postedAt?.slice(0, 10) ?? null) : d.scheduledFor,
-          href: `/drafts/${d.id}`,
-        })),
+      ...activeDrafts.map((d) => ({
+        id: d.id,
+        kind: "draft" as const,
+        title: d.title,
+        status: d.status,
+        category: d.category,
+        date: d.status === "posted" ? (d.scheduledFor ?? d.postedAt?.slice(0, 10) ?? null) : d.scheduledFor,
+        href: `/drafts/${d.id}`,
+      })),
       // An idea that already has a draft is represented by the draft.
-      ...ideas
-        .filter((i) => i.status !== "archived" && !draftIdeaIds.has(i.id))
-        .map((i) => ({ id: i.id, kind: "idea" as const, title: i.title, status: i.status, category: i.category, date: i.scheduledFor, href: `/ideas?open=${i.id}` })),
+      ...activeIdeas.map((i) => ({ id: i.id, kind: "idea" as const, title: i.title, status: i.status, category: i.category, date: i.scheduledFor, href: `/ideas?open=${i.id}` })),
     ];
-    return all.map((it) => (it.id in pending ? { ...it, date: pending[it.id] } : it));
-  }, [ideas, drafts, pending]);
+    return { serverItems: all, serverScheduledFor: scheduled };
+  }, [ideas, drafts]);
+
+  useEffect(() => {
+    setPending((current) => {
+      const ids = Object.keys(current);
+      if (ids.length === 0) return current;
+      let changed = false;
+      const next = { ...current };
+      for (const id of ids) {
+        const entry = current[id];
+        if (!serverScheduledFor.has(id)) {
+          delete next[id];
+          changed = true;
+          continue;
+        }
+        const serverDate = serverScheduledFor.get(id) ?? null;
+        if (entry.confirmed && (serverDate === entry.date || serverDate !== entry.baseDate)) {
+          delete next[id];
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [serverScheduledFor, pending]);
+
+  const items: Item[] = useMemo(
+    () => serverItems.map((it) => (it.id in pending ? { ...it, date: pending[it.id].date } : it)),
+    [serverItems, pending],
+  );
 
   const days = useMemo(() => {
     const first = new Date(cursor);
@@ -100,23 +140,43 @@ export function Calendar({ ideas, drafts, sampleTopics }: { ideas: Idea[]; draft
   }, [themes, sampleTopics, monthKey]);
 
   async function move(id: string, kind: Item["kind"], date: string | null) {
-    setPending((p) => ({ ...p, [id]: date }));
+    const requestId = ++moveSeqRef.current;
+    latestMoveRef.current[id] = requestId;
+    const baseDate = serverScheduledFor.get(id) ?? null;
+
+    setError(null);
+    setPending((p) => ({ ...p, [id]: { date, baseDate, requestId, confirmed: false } }));
+
     try {
       await (kind === "idea" ? ideasApi.update(id, { scheduledFor: date }) : draftsApi.update(id, { scheduledFor: date }));
-      router.refresh();
-    } catch {
+      if (latestMoveRef.current[id] !== requestId) return;
       setPending((p) => {
+        const entry = p[id];
+        if (!entry || entry.requestId !== requestId) return p;
+        return { ...p, [id]: { ...entry, confirmed: true } };
+      });
+      router.refresh();
+    } catch (e) {
+      if (latestMoveRef.current[id] !== requestId) return;
+      setPending((p) => {
+        const entry = p[id];
+        if (!entry || entry.requestId !== requestId) return p;
         const { [id]: _, ...rest } = p;
         return rest;
       });
+      setError(e instanceof Error && e.message ? e.message : "Could not reschedule item. Please try again.");
     }
   }
 
   function onDrop(e: React.DragEvent, date: string | null) {
     e.preventDefault();
     setOver(null);
-    const [kind, id] = e.dataTransfer.getData("text/plain").split(":");
-    if (id) move(id, kind as Item["kind"], date);
+    const parts = e.dataTransfer.getData("text/plain").split(":");
+    if (parts.length !== 2) return;
+    const [kind, id] = parts;
+    const trimmedId = id.trim();
+    if ((kind !== "idea" && kind !== "draft") || !trimmedId) return;
+    move(trimmedId, kind, date);
   }
 
   const today = ymd(new Date());
@@ -138,6 +198,21 @@ export function Calendar({ ideas, drafts, sampleTopics }: { ideas: Idea[]; draft
             </button>
           </div>
         </div>
+        {error && (
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="flex-1">
+              <ErrorNote error={error} />
+            </div>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="rounded px-2 py-1 text-xs text-ink-faint hover:bg-paper-sunk hover:text-ink"
+              aria-label="Dismiss error"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <div className="grid min-w-[640px] grid-cols-7 overflow-hidden rounded-xl border border-line bg-line [gap:1px]">
             {WEEKDAYS.map((w) => (
