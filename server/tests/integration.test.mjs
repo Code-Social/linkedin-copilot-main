@@ -12,16 +12,18 @@ let ideasService;
 let draftsService;
 let samplesService;
 let workspaceService;
+let db;
 
 before(async () => {
   tempDir = await mkdtemp(path.join(os.tmpdir(), "linkedin-copilot-tests-"));
   process.env.DATABASE_PATH = path.join(tempDir, "isolated.sqlite");
   process.env.CORS_ORIGIN = "https://test.example";
-  [ideasService, draftsService, samplesService, workspaceService] = await Promise.all([
+  [ideasService, draftsService, samplesService, workspaceService, { db }] = await Promise.all([
     import("../dist/services/ideas.service.js"),
     import("../dist/services/drafts.service.js"),
     import("../dist/services/samples.service.js"),
     import("../dist/services/workspace.service.js"),
+    import("../dist/db.js"),
   ]);
   const { dispatchRequest } = await import("../dist/router.js");
   server = createServer((req, res) => void dispatchRequest(req, res));
@@ -171,4 +173,85 @@ test("HTTP reports validation errors, malformed JSON, missing routes, and oversi
     body: JSON.stringify({ text: "x".repeat(1_048_600) }),
   });
   assert.equal(oversized.response.status, 413);
+});
+
+test("concurrent partial PATCH updates preserve unrelated fields across drafts, ideas, and samples", async () => {
+  const idea = await ideasService.createIdea({ title: "Concurrent idea", status: "idea" });
+  const [ideaA, ideaB] = await Promise.all([
+    ideasService.updateIdea(idea.id, { title: "Renamed idea", tags: ["atomic"] }),
+    ideasService.updateIdea(idea.id, { scheduledFor: "2026-12-20", notes: "Keep me" }),
+  ]);
+  assert.ok(ideaA && ideaB);
+  const finalIdea = (await ideasService.listIdeas()).find((i) => i.id === idea.id);
+  assert.equal(finalIdea.title, "Renamed idea");
+  assert.deepEqual(finalIdea.tags, ["atomic"]);
+  assert.equal(finalIdea.scheduledFor, "2026-12-20");
+  assert.equal(finalIdea.notes, "Keep me");
+
+  const draft = await draftsService.createDraft({ title: "Concurrent draft", body: "Initial body", ideaId: idea.id });
+  const [draftA, draftB] = await Promise.all([
+    draftsService.updateDraft(draft.id, { body: "Edited body" }),
+    draftsService.updateDraft(draft.id, { scheduledFor: "2026-12-25" }),
+  ]);
+  assert.ok(draftA && draftB);
+  const finalDraft = (await draftsService.getDraftEditorData(draft.id)).draft;
+  assert.equal(finalDraft.body, "Edited body");
+  assert.equal(finalDraft.scheduledFor, "2026-12-25");
+
+  const posted = await draftsService.updateDraft(draft.id, { status: "posted" });
+  const firstPostedAt = posted.postedAt;
+  assert.ok(firstPostedAt);
+  const postedAgain = await draftsService.updateDraft(draft.id, { status: "posted", title: "Final title" });
+  assert.equal(postedAgain.postedAt, firstPostedAt);
+  assert.equal(postedAgain.title, "Final title");
+
+  const sample = await samplesService.createSample({ text: "Concurrent sample with enough words" });
+  const [sampleA, sampleB] = await Promise.all([
+    samplesService.updateSample(sample.id, { topic: "AI" }),
+    samplesService.updateSample(sample.id, { feedback: "like", notes: "Good hook" }),
+  ]);
+  assert.ok(sampleA && sampleB);
+  const finalSample = (await samplesService.listSamples()).find((s) => s.id === sample.id);
+  assert.equal(finalSample.topic, "AI");
+  assert.equal(finalSample.feedback, "like");
+  assert.equal(finalSample.notes, "Good hook");
+});
+
+test("multi-step writes roll back cleanly when a statement fails inside a transaction", async () => {
+  const idea = await ideasService.createIdea({ title: "Rollback idea", status: "idea" });
+  const draft = await draftsService.createDraft({ body: "Linked draft for rollback", ideaId: idea.id });
+
+  await db.run(
+    `CREATE TRIGGER fail_unlink_drafts BEFORE UPDATE OF idea_id ON drafts
+     WHEN OLD.id = '${draft.id}'
+     BEGIN SELECT RAISE(ABORT, 'simulated unlink failure'); END`,
+  );
+  try {
+    await assert.rejects(() => ideasService.deleteIdea(idea.id), /simulated unlink failure/);
+  } finally {
+    await db.run("DROP TRIGGER IF EXISTS fail_unlink_drafts");
+  }
+
+  assert.ok((await ideasService.listIdeas()).find((i) => i.id === idea.id));
+  assert.equal((await draftsService.getDraftEditorData(draft.id)).draft.ideaId, idea.id);
+
+  const beforeCount = (await samplesService.listSamples()).length;
+  await db.run(
+    `CREATE TRIGGER fail_second_sample BEFORE INSERT ON samples
+     WHEN NEW.text LIKE '%BOOM_ROLLBACK%'
+     BEGIN SELECT RAISE(ABORT, 'simulated bulk insert failure'); END`,
+  );
+  try {
+    await assert.rejects(
+      () =>
+        samplesService.createSamplesBulk(
+          "Valid first bulk sample that should roll back cleanly.\n---\nSecond sample containing BOOM_ROLLBACK marker.",
+        ),
+      /simulated bulk insert failure/,
+    );
+  } finally {
+    await db.run("DROP TRIGGER IF EXISTS fail_second_sample");
+  }
+
+  assert.equal((await samplesService.listSamples()).length, beforeCount);
 });

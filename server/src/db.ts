@@ -9,9 +9,15 @@ import { randomUUID } from "node:crypto";
 
 export type Row = Record<string, unknown>;
 
+export interface Statement {
+  sql: string;
+  params?: unknown[];
+}
+
 interface Driver {
   all(sql: string, params?: unknown[]): Promise<Row[]>;
   run(sql: string, params?: unknown[]): Promise<void>;
+  transaction(statements: Statement[]): Promise<Row[][]>;
 }
 
 const SCHEMA = [
@@ -73,6 +79,11 @@ async function postgresDriver(url: string): Promise<Driver> {
     run: async (q, params = []) => {
       await sql.query(toPg(q), params);
     },
+    transaction: async (statements) => {
+      if (statements.length === 0) return [];
+      const results = await sql.transaction(statements.map((s) => sql.query(toPg(s.sql), s.params ?? [])));
+      return results as Row[][];
+    },
   };
 }
 
@@ -97,6 +108,21 @@ async function sqliteDriver(): Promise<Driver> {
     run: async (q, params = []) => {
       conn.prepare(q).run(...bind(params));
     },
+    transaction: async (statements) => {
+      if (statements.length === 0) return [];
+      conn.exec("BEGIN");
+      try {
+        const results: Row[][] = [];
+        for (const s of statements) {
+          results.push(conn.prepare(s.sql).all(...bind(s.params ?? [])) as Row[]);
+        }
+        conn.exec("COMMIT");
+        return results;
+      } catch (err) {
+        conn.exec("ROLLBACK");
+        throw err;
+      }
+    },
   };
 }
 
@@ -117,6 +143,7 @@ export const db = {
   all: async (q: string, params?: unknown[]) => (await driver()).all(q, params),
   get: async (q: string, params?: unknown[]) => (await (await driver()).all(q, params))[0] as Row | undefined,
   run: async (q: string, params?: unknown[]) => (await driver()).run(q, params),
+  transaction: async (statements: Statement[]) => (await driver()).transaction(statements),
 };
 
 export const newId = () => randomUUID();

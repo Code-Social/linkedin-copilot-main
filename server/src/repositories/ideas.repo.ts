@@ -53,35 +53,67 @@ export async function createIdea(input: Partial<Idea> & { title: string }): Prom
 }
 
 export async function updateIdea(id: string, patch: Partial<Idea>): Promise<Idea | null> {
-  const cur = await getIdea(id);
-  if (!cur) return null;
-  const n = { ...cur, ...patch };
-  await db.run(
-    "UPDATE ideas SET title=?, description=?, category=?, status=?, notes=?, hook=?, links=?, tags=?, priority=?, scheduled_for=?, updated_at=? WHERE id=?",
-    [
-      n.title,
-      n.description,
-      n.category,
-      n.status,
-      n.notes,
-      n.hook,
-      JSON.stringify(n.links),
-      JSON.stringify(n.tags),
-      n.priority,
-      n.scheduledFor,
-      now(),
-      id,
-    ],
-  );
-  return getIdea(id);
+  const sets: string[] = [];
+  const params: unknown[] = [];
+
+  if (patch.title !== undefined) {
+    sets.push("title = ?");
+    params.push(patch.title);
+  }
+  if (patch.description !== undefined) {
+    sets.push("description = ?");
+    params.push(patch.description);
+  }
+  if (patch.category !== undefined) {
+    sets.push("category = ?");
+    params.push(patch.category);
+  }
+  if (patch.status !== undefined) {
+    sets.push("status = ?");
+    params.push(patch.status);
+  }
+  if (patch.notes !== undefined) {
+    sets.push("notes = ?");
+    params.push(patch.notes);
+  }
+  if (patch.hook !== undefined) {
+    sets.push("hook = ?");
+    params.push(patch.hook);
+  }
+  if (patch.links !== undefined) {
+    sets.push("links = ?");
+    params.push(JSON.stringify(patch.links));
+  }
+  if (patch.tags !== undefined) {
+    sets.push("tags = ?");
+    params.push(JSON.stringify(patch.tags));
+  }
+  if (patch.priority !== undefined) {
+    sets.push("priority = ?");
+    params.push(patch.priority);
+  }
+  if (patch.scheduledFor !== undefined) {
+    sets.push("scheduled_for = ?");
+    params.push(patch.scheduledFor);
+  }
+
+  if (sets.length === 0) return getIdea(id);
+
+  sets.push("updated_at = ?");
+  params.push(now(), id);
+
+  const row = await db.get(`UPDATE ideas SET ${sets.join(", ")} WHERE id = ? RETURNING *`, params);
+  return row ? toIdea(row) : null;
 }
 
 export async function deleteIdea(id: string): Promise<boolean> {
-  // RETURNING (supported by both the SQLite and Postgres drivers) makes
-  // this atomic: a check-then-delete could report success for a row a
-  // concurrent request already removed.
-  const rows = await db.all("DELETE FROM ideas WHERE id = ? RETURNING id", [id]);
-  return rows.length > 0;
+  // Execute delete + unlink inside a single transaction so drafts are never
+  // left with dangling idea_id references if the second statement fails.
+  const [deletedRows] = await db.transaction([
+    { sql: "DELETE FROM ideas WHERE id = ? RETURNING id", params: [id] },
+    { sql: "UPDATE drafts SET idea_id = NULL WHERE idea_id = ?", params: [id] },
+  ]);
+  return (deletedRows?.length ?? 0) > 0;
 }
 
 export async function countOpenIdeas(): Promise<number> {
